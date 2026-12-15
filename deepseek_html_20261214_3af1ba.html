@@ -1,0 +1,2291 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>PULSE CITY — Open World Action</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:#0a0a0f;--ink:#f5f5f7;--ink2:#a1a1aa;--ink3:#71717a;
+  --pulse:#ff3d6e;--purple:#a855f7;--indigo:#6366f1;--cyan:#22d3ee;
+  --green:#22c55e;--yellow:#f5c518;--red:#ef4444;
+  --grad:linear-gradient(135deg,#ff3d6e,#a855f7 55%,#6366f1);
+  --ff:'Inter',system-ui,-apple-system,sans-serif;
+  --fm:'JetBrains Mono',ui-monospace,monospace;
+}
+
+html,body{
+  height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+  font-family:var(--ff);-webkit-font-smoothing:antialiased;
+  user-select:none;touch-action:none;
+}
+
+#game{position:fixed;inset:0}
+
+#canvas{
+  display:block;width:100%;height:100%;
+  cursor:crosshair;background:#1a1a22;
+}
+
+.hidden{display:none!important}
+
+/* ===== HUD ===== */
+.hud{position:absolute;inset:0;pointer-events:none;z-index:10}
+.hud-tl{position:absolute;top:20px;left:20px;display:flex;flex-direction:column;gap:8px}
+.hud-money{
+  font-size:2rem;font-weight:800;letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums;color:var(--green);
+  text-shadow:0 2px 12px rgba(34,197,94,.5);
+}
+.hud-stars{display:flex;gap:4px;font-size:1.4rem;
+  filter:drop-shadow(0 2px 8px rgba(245,197,24,.6))}
+.hud-stars .star{opacity:.2;transition:opacity .3s}
+.hud-stars .star.on{opacity:1;color:var(--yellow)}
+.hud-tr{position:absolute;top:20px;right:20px;max-width:340px;text-align:right}
+.hud-mission{
+  background:rgba(10,10,15,.75);backdrop-filter:blur(12px);
+  border:1px solid rgba(255,255,255,.1);border-radius:12px;
+  padding:10px 16px;font-size:.85rem;color:var(--ink2);line-height:1.4;
+}
+.hud-mission strong{color:var(--ink);display:block;margin-bottom:2px;font-size:.95rem}
+.hud-mission .reward{color:var(--green);font-weight:700}
+.hud-bl{position:absolute;bottom:20px;left:20px;
+  display:flex;flex-direction:column;gap:8px;width:220px}
+.hud-bar{display:flex;align-items:center;gap:8px}
+.hud-bar-l{font-size:.75rem;font-weight:700;color:var(--ink2);
+  width:26px;letter-spacing:.08em}
+.hud-bar-t{flex:1;height:10px;background:rgba(255,255,255,.1);
+  border-radius:999px;overflow:hidden;border:1px solid rgba(255,255,255,.1)}
+.hud-bar-f{height:100%;border-radius:999px;transition:width .15s ease}
+.hud-bar-f--hp{background:linear-gradient(90deg,#ef4444,#ff6b9d)}
+.hud-bar-f--ar{background:linear-gradient(90deg,#22d3ee,#6366f1)}
+.hud-br{position:absolute;bottom:20px;right:20px;
+  display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+#minimap{border-radius:12px;border:2px solid rgba(255,255,255,.15);
+  background:#0a0a12;box-shadow:0 8px 24px rgba(0,0,0,.6)}
+.hud-vehicle{
+  background:rgba(10,10,15,.75);backdrop-filter:blur(12px);
+  border:1px solid rgba(255,255,255,.1);border-radius:8px;
+  padding:6px 12px;font-family:var(--fm);font-size:.75rem;
+  color:var(--cyan);min-height:24px;min-width:120px;text-align:center;
+}
+.hud-hint{
+  position:absolute;bottom:130px;left:50%;transform:translateX(-50%);
+  background:rgba(10,10,15,.9);backdrop-filter:blur(12px);
+  border:1px solid rgba(255,255,255,.15);border-radius:999px;
+  padding:10px 20px;font-size:.9rem;font-weight:600;
+  color:var(--ink);opacity:0;transition:opacity .3s;white-space:nowrap;
+}
+.hud-hint.show{opacity:1}
+.hud-speed{
+  position:absolute;bottom:20px;left:50%;transform:translateX(-50%);
+  font-family:var(--fm);font-size:.95rem;color:var(--cyan);
+  background:rgba(10,10,15,.75);padding:6px 14px;border-radius:999px;
+  border:1px solid rgba(255,255,255,.1);opacity:0;transition:opacity .2s;
+}
+.hud-speed.show{opacity:1}
+
+/* ===== TOUCH ===== */
+.touch{position:absolute;inset:0;pointer-events:none;z-index:50}
+.touch-stick{
+  position:absolute;bottom:40px;left:40px;width:140px;height:140px;
+  border-radius:50%;background:rgba(255,255,255,.08);
+  border:2px solid rgba(255,255,255,.15);
+  pointer-events:auto;touch-action:none;
+}
+.touch-stick-knob{
+  position:absolute;top:50%;left:50%;width:56px;height:56px;
+  border-radius:50%;background:rgba(255,255,255,.3);
+  transform:translate(-50%,-50%);transition:transform .05s;
+}
+.touch-btns{position:absolute;bottom:40px;right:40px;
+  display:flex;flex-direction:column;gap:12px;pointer-events:auto}
+.touch-btn{
+  width:72px;height:72px;border-radius:50%;
+  background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.2);
+  color:#fff;font-size:1.6rem;cursor:pointer;
+  display:grid;place-items:center;transition:all .15s;
+  touch-action:manipulation;
+}
+.touch-btn:active{background:rgba(255,255,255,.3);transform:scale(.9)}
+.touch-btn--fire{
+  background:rgba(255,61,110,.3);border-color:rgba(255,61,110,.6);
+  width:88px;height:88px;font-size:2rem;
+}
+
+/* ===== OVERLAYS ===== */
+.overlay{
+  position:absolute;inset:0;background:rgba(10,10,15,.88);
+  backdrop-filter:blur(20px);display:grid;place-items:center;
+  z-index:100;padding:24px;animation:fadeIn .3s ease;
+}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.menu-card{
+  background:rgba(20,20,30,.92);border:1px solid rgba(255,255,255,.1);
+  border-radius:24px;padding:48px 40px;max-width:480px;width:100%;
+  text-align:center;box-shadow:0 40px 100px rgba(0,0,0,.6);
+}
+.menu-eyebrow{
+  font-size:.75rem;letter-spacing:.2em;text-transform:uppercase;
+  color:var(--pulse);font-weight:700;margin-bottom:12px;
+}
+.menu-title{
+  font-size:3.5rem;font-weight:900;letter-spacing:-.04em;
+  line-height:.95;margin-bottom:12px;background:var(--grad);
+  -webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;
+}
+.menu-title span{display:block}
+.menu-sub{color:var(--ink2);margin-bottom:32px;font-size:1rem}
+.menu-btns{display:flex;flex-direction:column;gap:10px;margin-bottom:32px}
+.btn{
+  padding:16px 24px;border-radius:999px;
+  border:1.5px solid rgba(255,255,255,.15);
+  background:rgba(255,255,255,.05);color:var(--ink);
+  font-family:inherit;font-size:.95rem;font-weight:600;
+  cursor:pointer;transition:all .2s;
+}
+.btn:hover{background:rgba(255,255,255,.1);
+  border-color:rgba(255,255,255,.3);transform:translateY(-1px)}
+.btn--p{background:var(--grad);border:none;
+  box-shadow:0 8px 24px rgba(255,61,110,.4)}
+.btn--p:hover{box-shadow:0 12px 32px rgba(255,61,110,.6);
+  background:var(--grad)}
+.menu-stats{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:16px;
+  padding-top:24px;border-top:1px solid rgba(255,255,255,.1);
+}
+.menu-stats>div{display:flex;flex-direction:column;gap:2px}
+.menu-stats span{font-size:1.2rem;font-weight:800;
+  color:var(--ink);font-family:var(--fm)}
+.menu-stats small{font-size:.7rem;color:var(--ink2);
+  text-transform:uppercase;letter-spacing:.1em}
+.help-list{
+  list-style:none;text-align:left;margin:20px 0 24px;
+  display:flex;flex-direction:column;gap:10px;
+}
+.help-list li{display:flex;align-items:center;gap:12px;
+  font-size:.95rem;color:var(--ink2)}
+kbd{
+  display:inline-block;padding:4px 10px;
+  background:rgba(255,255,255,.1);
+  border:1px solid rgba(255,255,255,.15);
+  border-radius:6px;font-family:var(--fm);
+  font-size:.8rem;color:var(--ink);
+  min-width:60px;text-align:center;
+}
+@media(max-width:600px){
+  .menu-card{padding:32px 24px}
+  .menu-title{font-size:2.5rem}
+  .hud-money{font-size:1.4rem}
+  .hud-bl{width:160px}
+  #minimap{width:120px;height:120px}
+  .hud-tr{max-width:200px}
+  .hud-mission{font-size:.75rem;padding:8px 12px}
+  .hud-speed{font-size:.8rem}
+}
+</style>
+</head>
+<body>
+
+<div id="game">
+  <canvas id="canvas"></canvas>
+
+  <div id="hud" class="hud hidden">
+    <div class="hud-tl">
+      <div class="hud-money" id="hudMoney">$0</div>
+      <div class="hud-stars" id="hudStars"></div>
+    </div>
+    <div class="hud-tr">
+      <div class="hud-mission" id="hudMission"></div>
+    </div>
+    <div class="hud-bl">
+      <div class="hud-bar">
+        <div class="hud-bar-l">HP</div>
+        <div class="hud-bar-t"><div class="hud-bar-f hud-bar-f--hp" id="barHp" style="width:100%"></div></div>
+      </div>
+      <div class="hud-bar">
+        <div class="hud-bar-l">AR</div>
+        <div class="hud-bar-t"><div class="hud-bar-f hud-bar-f--ar" id="barArmor" style="width:100%"></div></div>
+      </div>
+    </div>
+    <div class="hud-br">
+      <canvas id="minimap" width="180" height="180"></canvas>
+      <div class="hud-vehicle" id="hudVehicle"></div>
+    </div>
+    <div class="hud-hint" id="hudHint"></div>
+    <div class="hud-speed" id="hudSpeed"></div>
+  </div>
+
+  <div id="touch" class="touch hidden">
+    <div class="touch-stick" id="stick"><div class="touch-stick-knob" id="stickKnob"></div></div>
+    <div class="touch-btns">
+      <button class="touch-btn touch-btn--fire" data-act="fire">🔥</button>
+      <button class="touch-btn" data-act="enter">🚗</button>
+      <button class="touch-btn" data-act="run">🏃</button>
+    </div>
+  </div>
+
+  <div id="menu" class="overlay">
+    <div class="menu-card">
+      <div class="menu-eyebrow">OPEN WORLD · 2025</div>
+      <h1 class="menu-title">PULSE <span>CITY</span></h1>
+      <p class="menu-sub">Твой город. Твои правила. Твой ритм.</p>
+      <div class="menu-btns">
+        <button class="btn btn--p" id="btnPlay">Новая игра</button>
+        <button class="btn" id="btnContinue">Продолжить</button>
+        <button class="btn" id="btnHelp">Управление</button>
+      </div>
+      <div class="menu-stats">
+        <div><span id="menuBest">$0</span><small>рекорд</small></div>
+        <div><span id="menuMoney">$0</span><small>денег</small></div>
+        <div><span id="menuMissions">0</span><small>миссий</small></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="help" class="overlay hidden">
+    <div class="menu-card">
+      <h2 style="margin-bottom:16px">Управление</h2>
+      <ul class="help-list">
+        <li><kbd>W A S D</kbd><span>движение</span></li>
+        <li><kbd>Shift</kbd><span>бег</span></li>
+        <li><kbd>E</kbd><span>сесть / выйти из машины</span></li>
+        <li><kbd>ЛКМ</kbd><span>стрельба</span></li>
+        <li><kbd>Пробел</kbd><span>ручник</span></li>
+        <li><kbd>Esc</kbd><span>пауза</span></li>
+      </ul>
+      <button class="btn btn--p" id="btnHelpClose">Понятно</button>
+    </div>
+  </div>
+
+  <div id="pause" class="overlay hidden">
+    <div class="menu-card">
+      <h2 style="margin-bottom:16px">Пауза</h2>
+      <div class="menu-btns">
+        <button class="btn btn--p" id="btnResume">Продолжить</button>
+        <button class="btn" id="btnExit">В меню</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="gameover" class="overlay hidden">
+    <div class="menu-card">
+      <h2 style="color:var(--red);margin-bottom:8px">Ты погиб</h2>
+      <p class="menu-sub">Город не прощает ошибок.</p>
+      <div class="menu-btns">
+        <button class="btn btn--p" id="btnRespawn">Возродиться</button>
+        <button class="btn" id="btnGoMenu">В меню</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   PULSE CITY — Open World Action
+   Единый файл, Canvas 2D + Web Audio
+   ============================================================ */
+(function () {
+  'use strict';
+
+  /* ============================================================
+     1. UTILS
+     ============================================================ */
+  const U = {
+    clamp: (v, a, b) => v < a ? a : v > b ? b : v,
+    lerp: (a, b, t) => a + (b - a) * t,
+    dist: (ax, ay, bx, by) => Math.hypot(bx - ax, by - ay),
+    dist2: (ax, ay, bx, by) => (bx - ax) ** 2 + (by - ay) ** 2,
+    angle: (ax, ay, bx, by) => Math.atan2(by - ay, bx - ax),
+    rand: (a, b) => a + Math.random() * (b - a),
+    randInt: (a, b) => Math.floor(U.rand(a, b + 1)),
+    pick: arr => arr[Math.floor(Math.random() * arr.length)],
+    circleHit: (ax, ay, ar, bx, by, br) => U.dist2(ax, ay, bx, by) < (ar + br) ** 2,
+    circleRect: (cx, cy, r, rx, ry, rw, rh) => {
+      const nx = U.clamp(cx, rx, rx + rw);
+      const ny = U.clamp(cy, ry, ry + rh);
+      return U.dist2(cx, cy, nx, ny) < r * r;
+    },
+    money: n => '$' + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '),
+    angleDiff: (a, b) => {
+      let d = b - a;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      return d;
+    },
+    turnTowards: (cur, tgt, maxD) => {
+      const diff = U.angleDiff(cur, tgt);
+      if (Math.abs(diff) <= maxD) return tgt;
+      return cur + Math.sign(diff) * maxD;
+    }
+  };
+
+  /* ============================================================
+     2. AUDIO (Web Audio синтез)
+     ============================================================ */
+  const Audio2 = {
+    ctx: null, master: null, enabled: true, volume: 0.3,
+    engineOsc: null, engineGain: null, engineFilter: null,
+    sirenOsc: null, sirenGain: null, sirenLfo: null,
+    sirenActive: false
+  };
+
+  Audio2.init = () => {
+    if (Audio2.ctx) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      Audio2.ctx = new AC();
+      Audio2.master = Audio2.ctx.createGain();
+      Audio2.master.gain.value = Audio2.volume;
+      Audio2.master.connect(Audio2.ctx.destination);
+    } catch (e) { Audio2.enabled = false; }
+  };
+
+  Audio2.resume = () => {
+    if (Audio2.ctx && Audio2.ctx.state === 'suspended') Audio2.ctx.resume();
+  };
+
+  Audio2.playShot = () => {
+    if (!Audio2.ctx || !Audio2.enabled) return;
+    const t = Audio2.ctx.currentTime;
+    const osc = Audio2.ctx.createOscillator();
+    const gain = Audio2.ctx.createGain();
+    const filter = Audio2.ctx.createBiquadFilter();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(180, t);
+    osc.frequency.exponentialRampToValueAtTime(40, t + 0.12);
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(2400, t);
+    filter.frequency.exponentialRampToValueAtTime(200, t + 0.12);
+    gain.gain.setValueAtTime(0.4, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    osc.connect(filter).connect(gain).connect(Audio2.master);
+    osc.start(t);
+    osc.stop(t + 0.18);
+  };
+
+  Audio2.playHit = () => {
+    if (!Audio2.ctx || !Audio2.enabled) return;
+    const t = Audio2.ctx.currentTime;
+    const osc = Audio2.ctx.createOscillator();
+    const gain = Audio2.ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(80, t);
+    osc.frequency.exponentialRampToValueAtTime(30, t + 0.1);
+    gain.gain.setValueAtTime(0.25, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+    osc.connect(gain).connect(Audio2.master);
+    osc.start(t);
+    osc.stop(t + 0.14);
+  };
+
+  Audio2.playPickup = () => {
+    if (!Audio2.ctx || !Audio2.enabled) return;
+    const t = Audio2.ctx.currentTime;
+    [523, 659, 784].forEach((f, i) => {
+      const osc = Audio2.ctx.createOscillator();
+      const gain = Audio2.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, t + i * 0.06);
+      gain.gain.setValueAtTime(0, t + i * 0.06);
+      gain.gain.linearRampToValueAtTime(0.15, t + i * 0.06 + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + i * 0.06 + 0.2);
+      osc.connect(gain).connect(Audio2.master);
+      osc.start(t + i * 0.06);
+      osc.stop(t + i * 0.06 + 0.22);
+    });
+  };
+
+  Audio2.playCrash = () => {
+    if (!Audio2.ctx || !Audio2.enabled) return;
+    const t = Audio2.ctx.currentTime;
+    const bufSize = Audio2.ctx.sampleRate * 0.2;
+    const buffer = Audio2.ctx.createBuffer(1, bufSize, Audio2.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
+    }
+    const src = Audio2.ctx.createBufferSource();
+    src.buffer = buffer;
+    const filter = Audio2.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 1200;
+    filter.Q.value = 0.8;
+    const gain = Audio2.ctx.createGain();
+    gain.gain.setValueAtTime(0.35, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+    src.connect(filter).connect(gain).connect(Audio2.master);
+    src.start(t);
+  };
+
+  Audio2.startEngine = () => {
+    if (!Audio2.ctx || !Audio2.enabled || Audio2.engineOsc) return;
+    const t = Audio2.ctx.currentTime;
+    const osc = Audio2.ctx.createOscillator();
+    const filter = Audio2.ctx.createBiquadFilter();
+    const gain = Audio2.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(60, t);
+    filter.type = 'lowpass';
+    filter.frequency.value = 400;
+    filter.Q.value = 2;
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(0.08, t + 0.1);
+    osc.connect(filter).connect(gain).connect(Audio2.master);
+    osc.start(t);
+    Audio2.engineOsc = osc;
+    Audio2.engineFilter = filter;
+    Audio2.engineGain = gain;
+  };
+
+  Audio2.updateEngine = speed => {
+    if (!Audio2.engineOsc) return;
+    const t = Audio2.ctx.currentTime;
+    Audio2.engineOsc.frequency.setTargetAtTime(50 + speed * 0.6, t, 0.05);
+    Audio2.engineFilter.frequency.setTargetAtTime(200 + speed * 4, t, 0.1);
+    Audio2.engineGain.gain.setTargetAtTime(0.06 + Math.min(speed / 300, 0.1), t, 0.1);
+  };
+
+  Audio2.stopEngine = () => {
+    if (!Audio2.engineOsc) return;
+    const t = Audio2.ctx.currentTime;
+    Audio2.engineGain.gain.setTargetAtTime(0, t, 0.1);
+    try { Audio2.engineOsc.stop(t + 0.3); } catch (e) {}
+    Audio2.engineOsc = null;
+    Audio2.engineFilter = null;
+    Audio2.engineGain = null;
+  };
+
+  Audio2.startSiren = () => {
+    if (!Audio2.ctx || !Audio2.enabled || Audio2.sirenOsc) return;
+    const t = Audio2.ctx.currentTime;
+    const osc = Audio2.ctx.createOscillator();
+    const gain = Audio2.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(700, t);
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(0.05, t + 0.1);
+    osc.connect(gain).connect(Audio2.master);
+    osc.start(t);
+    const lfo = Audio2.ctx.createOscillator();
+    const lfoGain = Audio2.ctx.createGain();
+    lfo.frequency.value = 1.2;
+    lfoGain.gain.value = 300;
+    lfo.connect(lfoGain).connect(osc.frequency);
+    lfo.start(t);
+    Audio2.sirenOsc = osc;
+    Audio2.sirenGain = gain;
+    Audio2.sirenLfo = lfo;
+  };
+
+  Audio2.stopSiren = () => {
+    if (!Audio2.sirenOsc) return;
+    const t = Audio2.ctx.currentTime;
+    Audio2.sirenGain.gain.setTargetAtTime(0, t, 0.1);
+    try { Audio2.sirenOsc.stop(t + 0.3); Audio2.sirenLfo.stop(t + 0.3); } catch (e) {}
+    Audio2.sirenOsc = null;
+    Audio2.sirenGain = null;
+    Audio2.sirenLfo = null;
+  };
+
+  /* ============================================================
+     3. INPUT
+     ============================================================ */
+  const Input = {
+    keys: {},
+    mouse: { x: 0, y: 0, down: false },
+    touch: { active: false, dx: 0, dy: 0, fire: false, run: false },
+    onKey: null,
+    canvas: null
+  };
+
+  Input.init = canvas => {
+    Input.canvas = canvas;
+
+    window.addEventListener('keydown', e => {
+      const k = e.key.toLowerCase();
+      const first = !Input.keys[k];
+      Input.keys[k] = true;
+      if (first && Input.onKey) Input.onKey(k, e);
+      if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+        e.preventDefault();
+      }
+    });
+    window.addEventListener('keyup', e => {
+      Input.keys[e.key.toLowerCase()] = false;
+    });
+
+    canvas.addEventListener('mousemove', e => {
+      const r = canvas.getBoundingClientRect();
+      Input.mouse.x = e.clientX - r.left;
+      Input.mouse.y = e.clientY - r.top;
+    });
+    canvas.addEventListener('mousedown', e => {
+      if (e.button === 0) Input.mouse.down = true;
+    });
+    window.addEventListener('mouseup', e => {
+      if (e.button === 0) Input.mouse.down = false;
+    });
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+    Input.initTouch();
+  };
+
+  Input.initTouch = () => {
+    const stick = document.getElementById('stick');
+    const knob = document.getElementById('stickKnob');
+    if (!stick || !knob) return;
+
+    let touchId = null;
+    let cx = 0, cy = 0;
+    const R = 56;
+
+    const moveKnob = (px, py) => {
+      let dx = px - cx, dy = py - cy;
+      const len = Math.hypot(dx, dy);
+      if (len > R) { dx = dx / len * R; dy = dy / len * R; }
+      knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      Input.touch.dx = dx / R;
+      Input.touch.dy = dy / R;
+    };
+
+    stick.addEventListener('touchstart', e => {
+      e.preventDefault();
+      document.getElementById('touch').classList.remove('hidden');
+      const t = e.changedTouches[0];
+      touchId = t.identifier;
+      const r = stick.getBoundingClientRect();
+      cx = r.left + r.width / 2;
+      cy = r.top + r.height / 2;
+      Input.touch.active = true;
+      moveKnob(t.clientX, t.clientY);
+    }, { passive: false });
+
+    window.addEventListener('touchmove', e => {
+      if (touchId === null) return;
+      for (const t of e.changedTouches) {
+        if (t.identifier === touchId) { moveKnob(t.clientX, t.clientY); break; }
+      }
+    }, { passive: false });
+
+    window.addEventListener('touchend', e => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === touchId) {
+          touchId = null;
+          Input.touch.active = false;
+          Input.touch.dx = 0;
+          Input.touch.dy = 0;
+          knob.style.transform = 'translate(-50%, -50%)';
+          break;
+        }
+      }
+    });
+
+    document.querySelectorAll('.touch-btn').forEach(btn => {
+      const act = btn.dataset.act;
+      const on = e => {
+        e.preventDefault();
+        Input.touch[act] = true;
+        if (act === 'enter' && Input.onKey) Input.onKey('e');
+      };
+      const off = e => { e.preventDefault(); Input.touch[act] = false; };
+      btn.addEventListener('touchstart', on, { passive: false });
+      btn.addEventListener('touchend', off, { passive: false });
+      btn.addEventListener('touchcancel', off, { passive: false });
+    });
+  };
+
+  Input.axis = () => {
+    let x = 0, y = 0;
+    if (Input.keys['w'] || Input.keys['arrowup']) y -= 1;
+    if (Input.keys['s'] || Input.keys['arrowdown']) y += 1;
+    if (Input.keys['a'] || Input.keys['arrowleft']) x -= 1;
+    if (Input.keys['d'] || Input.keys['arrowright']) x += 1;
+    if (Input.touch.active) { x += Input.touch.dx; y += Input.touch.dy; }
+    const len = Math.hypot(x, y);
+    if (len > 1) { x /= len; y /= len; }
+    return { x, y };
+  };
+
+  Input.running = () => Input.keys['shift'] || Input.touch.run;
+  Input.firing = () => Input.mouse.down || Input.touch.fire;
+
+  /* ============================================================
+     4. WORLD
+     ============================================================ */
+  const World = {
+    size: 4600,
+    blockSize: 360,
+    roadWidth: 90,
+    grid: 10,
+    offset: 220,
+    blocks: [],
+    roads: [],
+    intersections: [],
+    spawnPoints: []
+  };
+
+  World.generate = () => {
+    World.blocks = [];
+    World.roads = [];
+    World.intersections = [];
+    World.spawnPoints = [];
+
+    const { grid, blockSize, roadWidth, offset } = World;
+    World.size = offset * 2 + grid * (blockSize + roadWidth);
+
+    for (let gx = 0; gx < grid; gx++) {
+      for (let gy = 0; gy < grid; gy++) {
+        World.blocks.push({
+          x: offset + gx * (blockSize + roadWidth),
+          y: offset + gy * (blockSize + roadWidth),
+          w: blockSize, h: blockSize, gx, gy
+        });
+      }
+    }
+
+    for (let i = 0; i <= grid; i++) {
+      const x = offset + i * (blockSize + roadWidth) - roadWidth / 2;
+      World.roads.push({ x, y: 0, w: roadWidth, h: World.size, vertical: true });
+      const y = offset + i * (blockSize + roadWidth) - roadWidth / 2;
+      World.roads.push({ x: 0, y, w: World.size, h: roadWidth, vertical: false });
+    }
+
+    for (let ix = 0; ix <= grid; ix++) {
+      for (let iy = 0; iy <= grid; iy++) {
+        World.intersections.push({
+          x: offset + ix * (blockSize + roadWidth) + roadWidth / 2,
+          y: offset + iy * (blockSize + roadWidth) + roadWidth / 2
+        });
+      }
+    }
+
+    for (let i = 0; i < 80; i++) {
+      const r = U.pick(World.roads);
+      if (r.vertical) {
+        World.spawnPoints.push({
+          x: r.x + r.w / 2 + (Math.random() > 0.5 ? -22 : 22),
+          y: offset + Math.random() * (World.size - offset * 2),
+          vertical: true
+        });
+      } else {
+        World.spawnPoints.push({
+          x: offset + Math.random() * (World.size - offset * 2),
+          y: r.y + r.h / 2 + (Math.random() > 0.5 ? -22 : 22),
+          vertical: false
+        });
+      }
+    }
+  };
+
+  World.nearestRoadPoint = (x, y) => {
+    let best = null, bestD = Infinity;
+    for (const r of World.roads) {
+      let nx, ny;
+      if (r.vertical) {
+        nx = r.x + r.w / 2;
+        ny = U.clamp(y, r.y + 30, r.y + r.h - 30);
+      } else {
+        ny = r.y + r.h / 2;
+        nx = U.clamp(x, r.x + 30, r.x + r.w - 30);
+      }
+      const d = U.dist2(x, y, nx, ny);
+      if (d < bestD) { bestD = d; best = { x: nx, y: ny }; }
+    }
+    return best;
+  };
+
+  /* ============================================================
+     5. BUILDINGS
+     ============================================================ */
+  const Buildings = {
+    list: [],
+    trees: [],
+    parks: []
+  };
+
+  Buildings.generate = () => {
+    Buildings.list = [];
+    Buildings.trees = [];
+    Buildings.parks = [];
+
+    for (const block of World.blocks) {
+      const isPark = Math.random() > 0.88;
+      if (isPark) {
+        Buildings.parks.push({
+          x: block.x, y: block.y, w: block.w, h: block.h
+        });
+        const treeCount = 6 + Math.floor(Math.random() * 6);
+        for (let i = 0; i < treeCount; i++) {
+          Buildings.trees.push({
+            x: block.x + 40 + Math.random() * (block.w - 80),
+            y: block.y + 40 + Math.random() * (block.h - 80),
+            r: 22 + Math.random() * 20,
+            color: `hsl(${90 + Math.random() * 40}, 45%, ${28 + Math.random() * 12}%)`,
+            trunk: `hsl(30, 30%, ${18 + Math.random() * 8}%)`
+          });
+        }
+        continue;
+      }
+
+      const cols = 1 + Math.floor(Math.random() * 3);
+      const rows = 1 + Math.floor(Math.random() * 3);
+      const cellW = (block.w - 40) / cols;
+      const cellH = (block.h - 40) / rows;
+
+      for (let cx = 0; cx < cols; cx++) {
+        for (let cy = 0; cy < rows; cy++) {
+          if (Math.random() < 0.15) continue;
+          const pad = 8 + Math.random() * 16;
+          const bw = cellW - pad * 2;
+          const bh = cellH - pad * 2;
+          if (bw < 55 || bh < 55) continue;
+          const h = 1 + Math.floor(Math.random() * 4);
+          const hue = 200 + Math.floor(Math.random() * 60);
+          Buildings.list.push({
+            x: block.x + 20 + cx * cellW + pad,
+            y: block.y + 20 + cy * cellH + pad,
+            w: bw, h: bh, height: h,
+            base: `hsl(${hue}, 12%, ${18 + h * 7}%)`,
+            roof: `hsl(${hue}, 14%, ${12 + h * 6}%)`,
+            windows: Math.random() > 0.25,
+            windowColor: `hsl(${40 + Math.floor(Math.random() * 20)}, 80%, ${60 + Math.floor(Math.random() * 20)}%)`
+          });
+        }
+      }
+    }
+  };
+
+  Buildings.collides = (x, y, r) => {
+    for (const b of Buildings.list) {
+      if (U.circleRect(x, y, r, b.x, b.y, b.w, b.h)) return b;
+    }
+    return null;
+  };
+
+  /* ============================================================
+     6. PARTICLES
+     ============================================================ */
+  const Particles = {
+    list: [],
+    spawn: data => {
+      Particles.list.push({
+        x: data.x, y: data.y,
+        vx: data.vx || 0, vy: data.vy || 0,
+        life: data.life || 0.5, maxLife: data.life || 0.5,
+        color: data.color || '#fff',
+        size: data.size || 4
+      });
+    },
+    update: dt => {
+      for (let i = Particles.list.length - 1; i >= 0; i--) {
+        const p = Particles.list[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vx *= 0.94;
+        p.vy *= 0.94;
+        p.life -= dt;
+        if (p.life <= 0) Particles.list.splice(i, 1);
+      }
+    }
+  };
+
+  /* ============================================================
+     7. BULLETS
+     ============================================================ */
+  const Bullets = {
+    list: [],
+    spawn: data => {
+      Bullets.list.push({
+        x: data.x, y: data.y,
+        vx: data.vx, vy: data.vy,
+        life: data.life || 1.2,
+        owner: data.owner || 'player',
+        damage: data.damage || 20,
+        trail: [],
+        dead: false
+      });
+    },
+    update: dt => {
+      for (let i = Bullets.list.length - 1; i >= 0; i--) {
+        const b = Bullets.list[i];
+        if (b.dead) { Bullets.list.splice(i, 1); continue; }
+        b.trail.push({ x: b.x, y: b.y });
+        if (b.trail.length > 6) b.trail.shift();
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.life -= dt;
+        if (b.life <= 0) { Bullets.list.splice(i, 1); continue; }
+
+        if (Buildings.collides(b.x, b.y, 4)) {
+          Bullets.list.splice(i, 1);
+          for (let k = 0; k < 3; k++) {
+            Particles.spawn({
+              x: b.x, y: b.y,
+              vx: U.rand(-80, 80), vy: U.rand(-80, 80),
+              life: 0.2, color: '#ffd84a', size: 3
+            });
+          }
+          continue;
+        }
+
+        if (b.owner !== 'player' && Game.player) {
+          const p = Game.player;
+          if (p.alive && !p.inCar && U.circleHit(b.x, b.y, 4, p.x, p.y, p.r)) {
+            p.damage(b.damage);
+            Bullets.list.splice(i, 1);
+            Audio2.playHit();
+            continue;
+          }
+          if (p.inCar && p.inCar.hitTest(b.x, b.y, 4)) {
+            p.inCar.damage(b.damage * 0.5);
+            Bullets.list.splice(i, 1);
+            Audio2.playHit();
+            continue;
+          }
+        }
+
+        let hit = false;
+        for (const ped of Peds.list) {
+          if (!ped.alive) continue;
+          if (U.circleHit(b.x, b.y, 4, ped.x, ped.y, ped.r)) {
+            ped.damage(b.damage);
+            Bullets.list.splice(i, 1);
+            Audio2.playHit();
+            hit = true;
+            break;
+          }
+        }
+        if (hit) continue;
+
+        for (const cop of Police.list) {
+          if (!cop.alive) continue;
+          if (U.circleHit(b.x, b.y, 4, cop.x, cop.y, cop.r)) {
+            cop.damage(b.damage);
+            Bullets.list.splice(i, 1);
+            Audio2.playHit();
+            hit = true;
+            break;
+          }
+        }
+      }
+    }
+  };
+
+  /* ============================================================
+     8. VEHICLES
+     ============================================================ */
+  const CAR_COLORS = ['#e63946','#f4a261','#2a9d8f','#264653','#e9c46a',
+                      '#8ecae6','#ffffff','#222222','#ff6b9d','#a855f7',
+                      '#6366f1','#22d3ee'];
+  const CAR_TYPES = [
+    { name: 'Sedan', w: 56, h: 26, speed: 480, accel: 800 },
+    { name: 'Sport', w: 58, h: 24, speed: 620, accel: 1100 },
+    { name: 'SUV',   w: 62, h: 30, speed: 420, accel: 700 },
+    { name: 'Van',   w: 68, h: 32, speed: 380, accel: 650 }
+  ];
+
+  function Car(x, y, angle, opts) {
+    opts = opts || {};
+    const type = opts.type || U.pick(CAR_TYPES);
+    this.type = type;
+    this.x = x; this.y = y;
+    this.vx = 0; this.vy = 0;
+    this.angle = angle;
+    this.r = Math.max(type.w, type.h) / 2;
+    this.w = type.w;
+    this.h = type.h;
+    this.color = opts.color || U.pick(CAR_COLORS);
+    this.hp = 100;
+    this.maxHp = 100;
+    this.driver = null;
+    this.ai = null;
+    this.wheelRot = 0;
+    this.destroyed = false;
+    this.isCop = opts.isCop || false;
+  }
+
+  Car.prototype.update = function (dt) {
+    if (this.destroyed) return;
+
+    if (this.driver === 'player') {
+      this.updatePlayerControl(dt);
+    } else if (this.ai) {
+      this.ai.update(dt, this);
+    } else {
+      this.vx *= 0.94;
+      this.vy *= 0.94;
+    }
+
+    const nx = this.x + this.vx * dt;
+    const ny = this.y + this.vy * dt;
+
+    if (Buildings.collides(nx, this.y, this.r * 0.7)) {
+      this.vx *= -0.3;
+      this.damage(Math.abs(this.vx) * 0.02);
+    } else {
+      this.x = nx;
+    }
+    if (Buildings.collides(this.x, ny, this.r * 0.7)) {
+      this.vy *= -0.3;
+      this.damage(Math.abs(this.vy) * 0.02);
+    } else {
+      this.y = ny;
+    }
+
+    this.x = U.clamp(this.x, 40, World.size - 40);
+    this.y = U.clamp(this.y, 40, World.size - 40);
+
+    if (this.driver === 'player') {
+      const sp = Math.hypot(this.vx, this.vy);
+      Audio2.updateEngine(sp);
+    }
+  };
+
+  Car.prototype.updatePlayerControl = function (dt) {
+    let accel = 0, turn = 0;
+    if (Input.keys['w'] || Input.keys['arrowup']) accel = 1;
+    if (Input.keys['s'] || Input.keys['arrowdown']) accel = -0.6;
+    if (Input.keys['a'] || Input.keys['arrowleft']) turn = -1;
+    if (Input.keys['d'] || Input.keys['arrowright']) turn = 1;
+    if (Input.keys[' ']) accel = -1.5;
+    if (Input.touch.active) {
+      if (Input.touch.dy < -0.3) accel = 1;
+      if (Input.touch.dy > 0.3) accel = -0.6;
+      if (Input.touch.dx < -0.3) turn = -1;
+      if (Input.touch.dx > 0.3) turn = 1;
+    }
+
+    const accelForce = this.type.accel * accel;
+    this.vx += Math.cos(this.angle) * accelForce * dt;
+    this.vy += Math.sin(this.angle) * accelForce * dt;
+
+    const drag = 0.985;
+    this.vx *= drag;
+    this.vy *= drag;
+
+    const fwdNow = Math.cos(this.angle) * this.vx + Math.sin(this.angle) * this.vy;
+    if (Math.abs(fwdNow) > 25) {
+      this.angle += turn * 2.8 * dt * Math.sign(fwdNow);
+    }
+
+    const sp = Math.hypot(this.vx, this.vy);
+    if (sp > this.type.speed) {
+      this.vx = this.vx / sp * this.type.speed;
+      this.vy = this.vy / sp * this.type.speed;
+    }
+
+    this.wheelRot += fwdNow * dt * 0.08;
+  };
+
+  Car.prototype.damage = function (amount) {
+    this.hp -= amount;
+    if (this.hp <= 0) {
+      this.hp = 0;
+      this.destroyed = true;
+      for (let i = 0; i < 12; i++) {
+        Particles.spawn({
+          x: this.x + U.rand(-20, 20),
+          y: this.y + U.rand(-20, 20),
+          vx: U.rand(-200, 200), vy: U.rand(-200, 200),
+          life: U.rand(0.4, 0.9),
+          color: U.pick(['#ffd84a', '#ff6b9d', '#ffffff']),
+          size: U.rand(3, 7)
+        });
+      }
+      Audio2.playCrash();
+    }
+  };
+
+  Car.prototype.hitTest = function (px, py, pr) {
+    return U.circleRect(px, py, pr, this.x - this.w / 2, this.y - this.h / 2, this.w, this.h);
+  };
+
+  const Vehicles = {
+    list: [],
+    spawn: (x, y, angle, opts) => {
+      const car = new Car(x, y, angle, opts);
+      Vehicles.list.push(car);
+      return car;
+    },
+    spawnRandom: (nearX, nearY, radius) => {
+      for (let tries = 0; tries < 10; tries++) {
+        const p = World.nearestRoadPoint(
+          nearX + U.rand(-radius, radius),
+          nearY + U.rand(-radius, radius)
+        );
+        if (!p) continue;
+        const tooClose = Vehicles.list.some(c => U.dist2(c.x, c.y, p.x, p.y) < 150 * 150);
+        if (tooClose) continue;
+        const angle = Math.random() > 0.5 ? 0 : Math.PI;
+        const car = Vehicles.spawn(p.x, p.y, angle);
+        if (Math.random() > 0.4) {
+          car.ai = new AIDriver(U.pick(['N', 'S', 'E', 'W']));
+        }
+        return car;
+      }
+      return null;
+    },
+    update: dt => {
+      for (let i = Vehicles.list.length - 1; i >= 0; i--) {
+        const car = Vehicles.list[i];
+        car.update(dt);
+        if (car.destroyed) {
+          Vehicles.list.splice(i, 1);
+        }
+      }
+    },
+    nearestTo: (x, y, maxDist) => {
+      let best = null, bestD = maxDist * maxDist;
+      for (const car of Vehicles.list) {
+        if (car.destroyed) continue;
+        const d = U.dist2(x, y, car.x, car.y);
+        if (d < bestD) { bestD = d; best = car; }
+      }
+      return best;
+    }
+  };
+
+  /* ============================================================
+     9. AI DRIVER (трафик)
+     ============================================================ */
+  function AIDriver(dir) {
+    this.dir = dir;
+    this.timer = U.rand(2, 6);
+    this.targetSpeed = U.rand(140, 260);
+  }
+  AIDriver.prototype.update = function (dt, car) {
+    this.timer -= dt;
+    if (this.timer <= 0) {
+      this.timer = U.rand(3, 8);
+      const turn = U.randInt(0, 2);
+      if (turn === 0) {
+        this.dir = { N: 'E', E: 'S', S: 'W', W: 'N' }[this.dir];
+      } else if (turn === 1) {
+        this.dir = { N: 'W', W: 'S', S: 'E', E: 'N' }[this.dir];
+      }
+    }
+
+    let ax = 0, ay = 0;
+    if (this.dir === 'N') ay = -1;
+    if (this.dir === 'S') ay = 1;
+    if (this.dir === 'E') ax = 1;
+    if (this.dir === 'W') ax = -1;
+
+    const targetAngle = Math.atan2(ay, ax);
+    car.angle = U.turnTowards(car.angle, targetAngle, 3 * dt);
+
+    const speed = Math.hypot(car.vx, car.vy);
+    car.vx += Math.cos(car.angle) * 350 * dt;
+    car.vy += Math.sin(car.angle) * 350 * dt;
+    if (speed > this.targetSpeed) {
+      car.vx *= 0.98;
+      car.vy *= 0.98;
+    }
+
+    for (const other of Vehicles.list) {
+      if (other === car) continue;
+      if (U.dist2(car.x, car.y, other.x, other.y) < 90 * 90) {
+        const a = U.angle(car.x, car.y, other.x, other.y);
+        if (Math.abs(U.angleDiff(car.angle, a)) < 0.6) {
+          car.vx *= 0.96;
+          car.vy *= 0.96;
+        }
+      }
+    }
+  };
+
+  /* ============================================================
+     10. PEDS
+     ============================================================ */
+  const PED_COLORS = ['#e63946','#f4a261','#2a9d8f','#264653','#e9c46a',
+                      '#8ecae6','#ff6b9d','#a855f7','#6366f1','#22d3ee',
+                      '#f5c518','#22c55e'];
+
+  function Ped(x, y) {
+    this.x = x; this.y = y;
+    this.vx = 0; this.vy = 0;
+    this.r = 12;
+    this.hp = 40;
+    this.angle = U.rand(0, Math.PI * 2);
+    this.speed = U.rand(70, 110);
+    this.color = U.pick(PED_COLORS);
+    this.hairColor = U.pick(['#1a1a1a', '#3d2817', '#8b4513', '#d4a574']);
+    this.dirTimer = U.rand(0, 3);
+    this.panicTimer = 0;
+    this.alive = true;
+    this.deathTimer = 0;
+    this.walkPhase = U.rand(0, Math.PI * 2);
+  }
+
+  Ped.prototype.update = function (dt) {
+    if (!this.alive) {
+      this.deathTimer += dt;
+      return;
+    }
+
+    if (this.panicTimer > 0) {
+      this.panicTimer -= dt;
+      this.speed = 220;
+    } else {
+      this.speed = 85;
+    }
+
+    this.dirTimer -= dt;
+    if (this.dirTimer <= 0) {
+      this.angle += U.rand(-1.5, 1.5);
+      this.dirTimer = U.rand(1.5, 4);
+    }
+
+    const nx = this.x + Math.cos(this.angle) * this.speed * dt;
+    const ny = this.y + Math.sin(this.angle) * this.speed * dt;
+
+    const hitX = Buildings.collides(nx, this.y, this.r);
+    const hitY = Buildings.collides(this.x, ny, this.r);
+    if (hitX || hitY) {
+      this.angle += Math.PI * 0.6 + U.rand(-0.3, 0.3);
+    } else {
+      this.x = nx;
+      this.y = ny;
+    }
+
+    for (const car of Vehicles.list) {
+      const d = U.dist2(this.x, this.y, car.x, car.y);
+      if (d < (this.r + car.r + 25) ** 2) {
+        this.angle = U.angle(car.x, car.y, this.x, this.y);
+        this.panicTimer = 1.5;
+      }
+    }
+
+    this.x = U.clamp(this.x, 40, World.size - 40);
+    this.y = U.clamp(this.y, 40, World.size - 40);
+    this.walkPhase += dt * (this.speed / 40);
+  };
+
+  Ped.prototype.damage = function (dmg) {
+    if (!this.alive) return;
+    this.hp -= dmg;
+    if (this.hp <= 0) {
+      this.alive = false;
+      if (Game.player) {
+        Game.addWanted(1);
+        for (let i = 0; i < 10; i++) {
+          Particles.spawn({
+            x: this.x, y: this.y,
+            vx: U.rand(-150, 150), vy: U.rand(-150, 150),
+            life: U.rand(0.4, 0.8),
+            color: '#c1121f',
+            size: U.rand(3, 6)
+          });
+        }
+      }
+    }
+  };
+
+  const Peds = {
+    list: [],
+    spawn: (x, y) => {
+      const ped = new Ped(x, y);
+      Peds.list.push(ped);
+      return ped;
+    },
+    spawnRandom: (nearX, nearY, radius) => {
+      const p = World.nearestRoadPoint(
+        nearX + U.rand(-radius, radius),
+        nearY + U.rand(-radius, radius)
+      );
+      if (!p) return null;
+      return Peds.spawn(p.x + U.rand(-40, 40), p.y + U.rand(-40, 40));
+    },
+    update: dt => {
+      for (let i = Peds.list.length - 1; i >= 0; i--) {
+        const ped = Peds.list[i];
+        ped.update(dt);
+        if (!ped.alive && ped.deathTimer > 3) Peds.list.splice(i, 1);
+      }
+    },
+    cleanup: (cx, cy, maxDist) => {
+      for (let i = Peds.list.length - 1; i >= 0; i--) {
+        if (U.dist2(Peds.list[i].x, Peds.list[i].y, cx, cy) > maxDist * maxDist) {
+          Peds.list.splice(i, 1);
+        }
+      }
+    },
+    scare: (x, y, radius) => {
+      for (const ped of Peds.list) {
+        if (!ped.alive) continue;
+        if (U.dist2(ped.x, ped.y, x, y) < radius * radius) {
+          ped.panicTimer = 3;
+          ped.angle = U.angle(x, y, ped.x, ped.y);
+        }
+      }
+    }
+  };
+
+  /* ============================================================
+     11. POLICE
+     ============================================================ */
+  function Cop(x, y) {
+    this.x = x; this.y = y;
+    this.vx = 0; this.vy = 0;
+    this.r = 14;
+    this.hp = 80;
+    this.maxHp = 80;
+    this.angle = 0;
+    this.speed = 160;
+    this.shootTimer = U.rand(0.5, 1.5);
+    this.alive = true;
+    this.state = 'chase';
+    this.walkPhase = 0;
+  }
+
+  Cop.prototype.update = function (dt) {
+    if (!this.alive) return;
+    const player = Game.player;
+    if (!player || !player.alive) {
+      this.speed = 80;
+      return;
+    }
+
+    const dist = U.dist(this.x, this.y, player.x, player.y);
+    const target = U.angle(this.x, this.y, player.x, player.y);
+    this.angle = U.turnTowards(this.angle, target, 6 * dt);
+
+    if (dist > 280) { this.speed = 230; this.state = 'chase'; }
+    else if (dist > 120) { this.speed = 180; this.state = 'approach'; }
+    else { this.speed = 40; this.state = 'combat'; }
+
+    if (this.state !== 'combat') {
+      const nx = this.x + Math.cos(this.angle) * this.speed * dt;
+      const ny = this.y + Math.sin(this.angle) * this.speed * dt;
+      if (!Buildings.collides(nx, this.y, this.r)) this.x = nx;
+      if (!Buildings.collides(this.x, ny, this.r)) this.y = ny;
+      this.walkPhase += dt * 6;
+    }
+
+    this.shootTimer -= dt;
+    if (this.shootTimer <= 0 && dist < 520 && player.alive) {
+      this.shootTimer = U.rand(0.6, 1.4);
+      const spread = (Math.random() - 0.5) * 0.18;
+      const a = this.angle + spread;
+      Bullets.spawn({
+        x: this.x + Math.cos(a) * 22,
+        y: this.y + Math.sin(a) * 22,
+        vx: Math.cos(a) * 900,
+        vy: Math.sin(a) * 900,
+        life: 1.0,
+        owner: 'cop',
+        damage: 12
+      });
+      Audio2.playShot();
+    }
+  };
+
+  Cop.prototype.damage = function (dmg) {
+    if (!this.alive) return;
+    this.hp -= dmg;
+    if (this.hp <= 0) {
+      this.alive = false;
+      this.hp = 0;
+      if (Game.player) {
+        Game.addWanted(1);
+        Game.player.money += 80;
+      }
+      for (let i = 0; i < 8; i++) {
+        Particles.spawn({
+          x: this.x, y: this.y,
+          vx: U.rand(-100, 100), vy: U.rand(-100, 100),
+          life: 0.5, color: '#e63946', size: 4
+        });
+      }
+    }
+  };
+
+  const Police = {
+    list: [],
+    spawn: (x, y) => {
+      const cop = new Cop(x, y);
+      Police.list.push(cop);
+      return cop;
+    },
+    spawnNear: (x, y, radius) => {
+      const p = World.nearestRoadPoint(
+        x + U.rand(-radius, radius),
+        y + U.rand(-radius, radius)
+      );
+      if (!p) return null;
+      return Police.spawn(p.x, p.y);
+    },
+    update: dt => {
+      if (!Game.player) return;
+
+      if (Game.wanted > 0 && Game.player.alive) {
+        const targetCount = Math.min(Game.wanted * 2, 8);
+        if (Police.list.filter(c => c.alive).length < targetCount) {
+          Police.spawnNear(Game.player.x, Game.player.y, 700);
+        }
+      }
+
+      for (let i = Police.list.length - 1; i >= 0; i--) {
+        const cop = Police.list[i];
+        cop.update(dt);
+        if (!cop.alive) {
+          cop.deathTimer = (cop.deathTimer || 0) + dt;
+          if (cop.deathTimer > 4) Police.list.splice(i, 1);
+          continue;
+        }
+        if (U.dist2(cop.x, cop.y, Game.player.x, Game.player.y) > 2500 * 2500) {
+          Police.list.splice(i, 1);
+        }
+      }
+
+      if (Game.wanted > 0 && !Audio2.sirenActive) {
+        Audio2.startSiren();
+        Audio2.sirenActive = true;
+      } else if (Game.wanted === 0 && Audio2.sirenActive) {
+        Audio2.stopSiren();
+        Audio2.sirenActive = false;
+      }
+    },
+    clear: () => {
+      Police.list = [];
+      if (Audio2.sirenActive) {
+        Audio2.stopSiren();
+        Audio2.sirenActive = false;
+      }
+    }
+  };
+
+  /* ============================================================
+     12. PLAYER
+     ============================================================ */
+  function Player(x, y) {
+    this.x = x; this.y = y;
+    this.vx = 0; this.vy = 0;
+    this.r = 14;
+    this.angle = 0;
+    this.hp = 100;
+    this.maxHp = 100;
+    this.armor = 50;
+    this.maxArmor = 50;
+    this.money = 0;
+    this.weapon = { cooldown: 0, rate: 0.16, damage: 24, speed: 1200, spread: 0.07 };
+    this.inCar = null;
+    this.alive = true;
+    this.walkPhase = 0;
+  }
+
+  Player.prototype.update = function (dt) {
+    if (!this.alive) return;
+
+    if (this.inCar) {
+      this.inCar.update(dt);
+      this.x = this.inCar.x;
+      this.y = this.inCar.y;
+      this.angle = this.inCar.angle;
+      if (this.weapon.cooldown > 0) this.weapon.cooldown -= dt;
+      return;
+    }
+
+    const axis = Input.axis();
+    const speed = Input.running() ? 340 : 210;
+
+    this.vx = U.lerp(this.vx, axis.x * speed, 0.25);
+    this.vy = U.lerp(this.vy, axis.y * speed, 0.25);
+
+    const cam = Camera;
+    const wx = cam.x + Input.mouse.x;
+    const wy = cam.y + Input.mouse.y;
+    if (Input.mouse.x || Input.mouse.y) {
+      this.angle = U.angle(this.x, this.y, wx, wy);
+    }
+
+    const nx = this.x + this.vx * dt;
+    const ny = this.y + this.vy * dt;
+    if (!Buildings.collides(nx, this.y, this.r)) this.x = nx;
+    if (!Buildings.collides(this.x, ny, this.r)) this.y = ny;
+
+    this.x = U.clamp(this.x, 40, World.size - 40);
+    this.y = U.clamp(this.y, 40, World.size - 40);
+
+    if (this.weapon.cooldown > 0) this.weapon.cooldown -= dt;
+    if (Input.firing()) this.shoot();
+
+    const moving = Math.hypot(this.vx, this.vy) > 30;
+    this.walkPhase += dt * (moving ? 8 : 2);
+  };
+
+  Player.prototype.shoot = function () {
+    if (this.inCar || !this.alive) return;
+    if (this.weapon.cooldown > 0) return;
+    this.weapon.cooldown = this.weapon.rate;
+    const spread = (Math.random() - 0.5) * this.weapon.spread * 2;
+    const a = this.angle + spread;
+    Bullets.spawn({
+      x: this.x + Math.cos(a) * 22,
+      y: this.y + Math.sin(a) * 22,
+      vx: Math.cos(a) * this.weapon.speed,
+      vy: Math.sin(a) * this.weapon.speed,
+      life: 1.2,
+      owner: 'player',
+      damage: this.weapon.damage
+    });
+    Audio2.playShot();
+    for (let i = 0; i < 3; i++) {
+      Particles.spawn({
+        x: this.x + Math.cos(a) * 28,
+        y: this.y + Math.sin(a) * 28,
+        vx: Math.cos(a + U.rand(-0.3, 0.3)) * U.rand(80, 200),
+        vy: Math.sin(a + U.rand(-0.3, 0.3)) * U.rand(80, 200),
+        life: 0.08, color: '#ffd84a', size: 4
+      });
+    }
+    Peds.scare(this.x, this.y, 300);
+  };
+
+  Player.prototype.damage = function (amount) {
+    if (this.armor > 0) {
+      const absorb = Math.min(this.armor, amount * 0.5);
+      this.armor -= absorb;
+      amount -= absorb;
+    }
+    this.hp -= amount;
+    if (this.hp <= 0) {
+      this.hp = 0;
+      this.alive = false;
+      if (this.inCar) {
+        this.inCar.driver = null;
+        this.inCar = null;
+        Audio2.stopEngine();
+      }
+      Game.onDeath();
+    }
+  };
+
+  Player.prototype.heal = function () {
+    this.hp = this.maxHp;
+    this.armor = this.maxArmor;
+    this.alive = true;
+  };
+
+  Player.prototype.tryEnterCar = function () {
+    if (this.inCar) {
+      this.inCar.driver = null;
+      this.inCar = null;
+      Audio2.stopEngine();
+      Game.showHint('Вышел из машины');
+      return;
+    }
+    const car = Vehicles.nearestTo(this.x, this.y, 80);
+    if (car) {
+      this.inCar = car;
+      car.driver = 'player';
+      car.ai = null;
+      Audio2.startEngine();
+      Game.showHint('В машине · WASD — ехать');
+    } else {
+      Game.showHint('Рядом нет машины');
+    }
+  };
+
+  /* ============================================================
+     13. CAMERA
+     ============================================================ */
+  const Camera = {
+    x: 0, y: 0, vx: 0, vy: 0,
+    zoom: 1
+  };
+
+  Camera.update = (dt, target) => {
+    const vw = canvas.width / Camera.zoom;
+    const vh = canvas.height / Camera.zoom;
+    const desiredX = target.x - vw / 2;
+    const desiredY = target.y - vh / 2;
+    Camera.x = U.lerp(Camera.x, desiredX, 0.15);
+    Camera.y = U.lerp(Camera.y, desiredY, 0.15);
+    Camera.x = U.clamp(Camera.x, 0, World.size - vw);
+    Camera.y = U.clamp(Camera.y, 0, World.size - vh);
+  };
+
+  Camera.screenToWorld = (sx, sy) => ({
+    x: Camera.x + sx / Camera.zoom,
+    y: Camera.y + sy / Camera.zoom
+  });
+
+  /* ============================================================
+     14. MISSIONS
+     ============================================================ */
+  const Missions = {
+    active: null,
+    completed: 0,
+    nextTimer: 3,
+    defs: [
+      { type: 'delivery', title: 'Доставка', desc: 'Довези посылку', reward: 350, duration: 60 },
+      { type: 'steal',    title: 'Угон',     desc: 'Угони машину',  reward: 500, duration: 90 },
+      { type: 'hunt',     title: 'Охота',    desc: 'Устрани 5 копов', reward: 700, duration: 90 },
+      { type: 'rampage',  title: 'Выживание', desc: 'Продержись 60 сек', reward: 600, duration: 60 }
+    ]
+  };
+
+  Missions.startRandom = () => {
+    const def = U.pick(Missions.defs);
+    const p = Game.player;
+    const mission = {
+      type: def.type,
+      title: def.title,
+      desc: def.desc,
+      reward: def.reward,
+      timeLeft: def.duration,
+      progress: 0,
+      target: null,
+      done: false
+    };
+
+    if (def.type === 'delivery') {
+      const pt = World.nearestRoadPoint(p.x + U.rand(-900, 900), p.y + U.rand(-900, 900));
+      mission.target = { x: pt.x, y: pt.y, r: 45 };
+    } else if (def.type === 'steal') {
+      const cars = Vehicles.list.filter(c => !c.isCop && !c.driver);
+      if (cars.length) {
+        const car = U.pick(cars);
+        mission.target = { x: car.x, y: car.y, r: 50, car };
+      } else {
+        const pt = World.nearestRoadPoint(p.x + U.rand(-700, 700), p.y + U.rand(-700, 700));
+        mission.target = { x: pt.x, y: pt.y, r: 45 };
+      }
+    } else if (def.type === 'hunt') {
+      mission.desc = 'Устрани 5 полицейских';
+      mission.progress = 0;
+    } else if (def.type === 'rampage') {
+      mission.desc = 'Продержись с розыском 60 сек';
+      Game.addWanted(1);
+    }
+
+    Missions.active = mission;
+  };
+
+  Missions.update = dt => {
+    const m = Missions.active;
+    const p = Game.player;
+
+    if (!m) {
+      Missions.nextTimer -= dt;
+      if (Missions.nextTimer <= 0 && p.alive) {
+        Missions.startRandom();
+        Game.showHint('Новая миссия: ' + Missions.active.title);
+      }
+      return;
+    }
+
+    m.timeLeft -= dt;
+    if (m.timeLeft <= 0) {
+      Game.showHint('Миссия провалена');
+      Missions.active = null;
+      Missions.nextTimer = 4;
+      return;
+    }
+
+    if (m.type === 'delivery' && m.target) {
+      if (U.dist2(p.x, p.y, m.target.x, m.target.y) < m.target.r * m.target.r) {
+        Missions.complete();
+      }
+    } else if (m.type === 'steal' && m.target) {
+      if (m.target.car) {
+        if (p.inCar === m.target.car) {
+          m.progress = 1;
+          m.desc = 'Пригони в точку';
+          m.target = m.target.car;
+        }
+        if (m.progress === 1 && U.dist2(p.x, p.y, m.target.x, m.target.y) < 60 * 60) {
+          Missions.complete();
+        }
+      }
+    } else if (m.type === 'hunt') {
+      if (m.progress >= 5) Missions.complete();
+    } else if (m.type === 'rampage') {
+      if (Game.wanted === 0) {
+        Missions.complete();
+      }
+    }
+  };
+
+  Missions.complete = () => {
+    const m = Missions.active;
+    if (!m) return;
+    Game.player.money += m.reward;
+    Missions.completed++;
+    Missions.nextTimer = 5;
+    Missions.active = null;
+    Audio2.playPickup();
+    Game.showHint('Миссия выполнена! +$' + m.reward);
+  };
+
+  /* ============================================================
+     15. HUD
+     ============================================================ */
+  const HUD = {
+    money: document.getElementById('hudMoney'),
+    stars: document.getElementById('hudStars'),
+    mission: document.getElementById('hudMission'),
+    hp: document.getElementById('barHp'),
+    armor: document.getElementById('barArmor'),
+    hint: document.getElementById('hudHint'),
+    vehicle: document.getElementById('hudVehicle'),
+    speed: document.getElementById('hudSpeed'),
+    hintTimer: 0
+  };
+
+  HUD.show = () => {
+    document.getElementById('hud').classList.remove('hidden');
+  };
+  HUD.hide = () => {
+    document.getElementById('hud').classList.add('hidden');
+  };
+
+  HUD.showHint = (text, duration) => {
+    HUD.hint.textContent = text;
+    HUD.hint.classList.add('show');
+    HUD.hintTimer = duration || 2.5;
+  };
+
+  HUD.update = dt => {
+    const p = Game.player;
+    if (!p) return;
+
+    HUD.money.textContent = U.money(p.money);
+
+    const wanted = Game.wanted;
+    let stars = '';
+    for (let i = 0; i < 5; i++) {
+      stars += `<span class="star ${i < wanted ? 'on' : ''}">★</span>`;
+    }
+    HUD.stars.innerHTML = stars;
+
+    HUD.hp.style.width = (p.hp / p.maxHp * 100) + '%';
+    HUD.armor.style.width = (p.armor / p.maxArmor * 100) + '%';
+
+    if (Missions.active) {
+      const m = Missions.active;
+      HUD.mission.innerHTML = `
+        <strong>${m.title}</strong>
+        ${m.desc}<br>
+        <span class="reward">+$${m.reward}</span> · ⏱ ${Math.ceil(m.timeLeft)}с
+      `;
+    } else {
+      HUD.mission.innerHTML = '<strong>Свободный режим</strong>Исследуй город';
+    }
+
+    if (p.inCar) {
+      const sp = Math.hypot(p.inCar.vx, p.inCar.vy);
+      HUD.vehicle.textContent = `${p.inCar.type.name} · ${Math.round(sp * 0.6)} км/ч`;
+      HUD.speed.textContent = `${Math.round(sp * 0.6)} км/ч`;
+      HUD.speed.classList.add('show');
+    } else {
+      HUD.vehicle.textContent = '';
+      HUD.speed.classList.remove('show');
+    }
+
+    if (HUD.hintTimer > 0) {
+      HUD.hintTimer -= dt;
+      if (HUD.hintTimer <= 0) HUD.hint.classList.remove('show');
+    }
+  };
+
+  /* ============================================================
+     16. MINIMAP
+     ============================================================ */
+  const Minimap = {
+    canvas: document.getElementById('minimap'),
+    ctx: null,
+    size: 180
+  };
+
+  Minimap.init = () => {
+    Minimap.ctx = Minimap.canvas.getContext('2d');
+  };
+
+  Minimap.draw = () => {
+    const ctx = Minimap.ctx;
+    const W = Minimap.size;
+    ctx.clearRect(0, 0, W, W);
+
+    const p = Game.player;
+    if (!p) return;
+
+    const scale = 0.045;
+    const cx = W / 2, cy = W / 2;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+    ctx.translate(-p.x, -p.y);
+
+    // дороги
+    ctx.fillStyle = 'rgba(255,255,255,.12)';
+    for (const r of World.roads) {
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+    }
+
+    // здания
+    ctx.fillStyle = 'rgba(255,255,255,.25)';
+    for (const b of Buildings.list) {
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+    }
+
+    // машины
+    ctx.fillStyle = '#22d3ee';
+    for (const c of Vehicles.list) {
+      ctx.fillRect(c.x - 6, c.y - 6, 12, 12);
+    }
+
+    // педы
+    ctx.fillStyle = '#f5c518';
+    for (const ped of Peds.list) {
+      if (!ped.alive) continue;
+      ctx.fillRect(ped.x - 4, ped.y - 4, 8, 8);
+    }
+
+    // копы
+    ctx.fillStyle = '#ef4444';
+    for (const cop of Police.list) {
+      if (!cop.alive) continue;
+      ctx.fillRect(cop.x - 5, cop.y - 5, 10, 10);
+    }
+
+    // цель миссии
+    if (Missions.active && Missions.active.target) {
+      const t = Missions.active.target;
+      ctx.strokeStyle = '#ff3d6e';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, 35, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+
+    // игрок (в центре, стрелка по направлению)
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(p.angle);
+    ctx.fillStyle = '#22c55e';
+    ctx.beginPath();
+    ctx.moveTo(8, 0);
+    ctx.lineTo(-5, -5);
+    ctx.lineTo(-5, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  };
+
+  /* ============================================================
+     17. RENDER
+     ============================================================ */
+  let canvas, ctx;
+  let dpr = 1;
+
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function render() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+
+    // фон
+    ctx.fillStyle = '#1a1a22';
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.scale(Camera.zoom, Camera.zoom);
+    ctx.translate(-Camera.x, -Camera.y);
+
+    // трава
+    ctx.fillStyle = '#1e2a1e';
+    ctx.fillRect(0, 0, World.size, World.size);
+
+    // парки
+    for (const p of Buildings.parks) {
+      ctx.fillStyle = '#1a3d1a';
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+    }
+
+    // дороги
+    for (const r of World.roads) {
+      ctx.fillStyle = '#2a2a32';
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      // разметка
+      ctx.fillStyle = 'rgba(255,255,255,.15)';
+      if (r.vertical) {
+        for (let y = r.y; y < r.y + r.h; y += 40) {
+          ctx.fillRect(r.x + r.w / 2 - 2, y, 4, 20);
+        }
+      } else {
+        for (let x = r.x; x < r.x + r.w; x += 40) {
+          ctx.fillRect(x, r.y + r.h / 2 - 2, 20, 4);
+        }
+      }
+    }
+
+    // деревья
+    for (const t of Buildings.trees) {
+      ctx.fillStyle = t.trunk;
+      ctx.fillRect(t.x - 3, t.y, 6, t.r * 0.6);
+      ctx.fillStyle = t.color;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y - 5, t.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // здания
+    for (const b of Buildings.list) {
+      // тень
+      ctx.fillStyle = 'rgba(0,0,0,.4)';
+      ctx.fillRect(b.x + 6, b.y + 6, b.w, b.h);
+      // основа
+      ctx.fillStyle = b.base;
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+      // крыша
+      ctx.fillStyle = b.roof;
+      ctx.fillRect(b.x, b.y, b.w, b.h * 0.15);
+      // окна
+      if (b.windows) {
+        ctx.fillStyle = b.windowColor;
+        const cols = Math.floor(b.w / 18);
+        const rows = Math.floor(b.h / 18);
+        for (let i = 0; i < cols; i++) {
+          for (let j = 0; j < rows; j++) {
+            if ((i + j) % 2 === 0) {
+              ctx.fillRect(b.x + 6 + i * 18, b.y + b.h * 0.18 + j * 18, 8, 8);
+            }
+          }
+        }
+      }
+    }
+
+    // педы
+    for (const ped of Peds.list) {
+      if (!ped.alive) {
+        ctx.fillStyle = 'rgba(100,100,100,.5)';
+        ctx.beginPath();
+        ctx.arc(ped.x, ped.y, ped.r * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+        continue;
+      }
+      // тень
+      ctx.fillStyle = 'rgba(0,0,0,.35)';
+      ctx.beginPath();
+      ctx.ellipse(ped.x, ped.y + 8, ped.r * 0.9, ped.r * 0.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // тело
+      ctx.fillStyle = ped.color;
+      ctx.beginPath();
+      ctx.arc(ped.x, ped.y, ped.r, 0, Math.PI * 2);
+      ctx.fill();
+      // голова
+      ctx.fillStyle = ped.hairColor;
+      ctx.beginPath();
+      ctx.arc(ped.x, ped.y - ped.r * 0.6, ped.r * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // копы
+    for (const cop of Police.list) {
+      if (!cop.alive) {
+        ctx.fillStyle = 'rgba(100,50,50,.5)';
+        ctx.beginPath();
+        ctx.arc(cop.x, cop.y, cop.r * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+        continue;
+      }
+      ctx.fillStyle = 'rgba(0,0,0,.35)';
+      ctx.beginPath();
+      ctx.ellipse(cop.x, cop.y + 9, cop.r * 0.9, cop.r * 0.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#1e3a8a';
+      ctx.beginPath();
+      ctx.arc(cop.x, cop.y, cop.r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // фуражка
+      ctx.fillStyle = '#0a0a0f';
+      ctx.beginPath();
+      ctx.arc(cop.x, cop.y - cop.r * 0.5, cop.r * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // мигалка
+      const blink = Math.sin(Game.time * 8) > 0;
+      ctx.fillStyle = blink ? '#ef4444' : '#3b82f6';
+      ctx.beginPath();
+      ctx.arc(cop.x, cop.y - cop.r * 1.2, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // машины
+    for (const car of Vehicles.list) {
+      ctx.save();
+      ctx.translate(car.x, car.y);
+      ctx.rotate(car.angle);
+
+      // тень
+      ctx.fillStyle = 'rgba(0,0,0,.4)';
+      ctx.fillRect(-car.w / 2 + 3, -car.h / 2 + 3, car.w, car.h);
+
+      // корпус
+      ctx.fillStyle = car.color;
+      ctx.fillRect(-car.w / 2, -car.h / 2, car.w, car.h);
+
+      // крыша
+      ctx.fillStyle = 'rgba(0,0,0,.3)';
+      ctx.fillRect(-car.w * 0.25, -car.h * 0.35, car.w * 0.5, car.h * 0.7);
+
+      // лобовое
+      ctx.fillStyle = '#22d3ee';
+      ctx.fillRect(car.w * 0.15, -car.h * 0.4, car.w * 0.12, car.h * 0.8);
+
+      // колёса
+      ctx.fillStyle = '#0a0a0f';
+      const wheelSize = 5;
+      ctx.fillRect(car.w * 0.25 - wheelSize / 2, -car.h / 2 - 3, wheelSize, wheelSize);
+      ctx.fillRect(car.w * 0.25 - wheelSize / 2, car.h / 2 - 2, wheelSize, wheelSize);
+      ctx.fillRect(-car.w * 0.25 - wheelSize / 2, -car.h / 2 - 3, wheelSize, wheelSize);
+      ctx.fillRect(-car.w * 0.25 - wheelSize / 2, car.h / 2 - 2, wheelSize, wheelSize);
+
+      // мигалка копа
+      if (car.isCop) {
+        const blink = Math.sin(Game.time * 10) > 0;
+        ctx.fillStyle = blink ? '#ef4444' : '#3b82f6';
+        ctx.beginPath();
+        ctx.arc(0, 0, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    // пули
+    for (const b of Bullets.list) {
+      // след
+      if (b.trail.length > 1) {
+        ctx.strokeStyle = b.owner === 'player' ? '#ffd84a' : '#ef4444';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(b.trail[0].x, b.trail[0].y);
+        for (let i = 1; i < b.trail.length; i++) {
+          ctx.lineTo(b.trail[i].x, b.trail[i].y);
+        }
+        ctx.stroke();
+      }
+      // пуля
+      ctx.fillStyle = b.owner === 'player' ? '#ffd84a' : '#ef4444';
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // частицы
+    for (const p of Particles.list) {
+      const alpha = p.life / p.maxLife;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // игрок
+    if (Game.player) {
+      const p = Game.player;
+      if (!p.inCar) {
+        // тень
+        ctx.fillStyle = 'rgba(0,0,0,.4)';
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y + 9, p.r * 1.1, p.r * 0.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // тело
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.angle);
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath();
+        ctx.arc(0, 0, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        // пушка
+        ctx.fillStyle = '#0a0a0f';
+        ctx.fillRect(0, -3, 22, 6);
+        ctx.restore();
+
+        // голова
+        ctx.fillStyle = '#f5c518';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y - p.r * 0.55, p.r * 0.55, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // цель миссии (маркер в мире)
+    if (Missions.active && Missions.active.target) {
+      const t = Missions.active.target;
+      const pulse = 1 + Math.sin(Game.time * 4) * 0.2;
+      ctx.strokeStyle = '#ff3d6e';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, t.r * pulse, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,61,110,.2)';
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, t.r * pulse, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  /* ============================================================
+     18. SAVE
+     ============================================================ */
+  const Save = {
+    key: 'pulsecity_save_v1',
+    write: () => {
+      if (!Game.player) return;
+      try {
+        localStorage.setItem(Save.key, JSON.stringify({
+          x: Game.player.x,
+          y: Game.player.y,
+          money: Game.player.money,
+          missions: Missions.completed
+        }));
+      } catch (e) {}
+    },
+    read: () => {
+      try {
+        const raw = localStorage.getItem(Save.key);
+        if (!raw) return null;
+        return JSON.parse(raw);
+      } catch (e) { return null; }
+    }
+  };
+
+  /* ============================================================
+     19. GAME
+     ============================================================ */
+  const Game = {
+    state: 'menu',
+    player: null,
+    wanted: 0,
+    wantedTimer: 0,
+    time: 0,
+    lastTime: 0,
+    aiSpawnTimer: 0,
+    pedSpawnTimer: 0,
+    addWanted(amount) {
+      this.wanted = U.clamp(this.wanted + amount, 0, 5);
+      this.wantedTimer = 15;
+    },
+    showHint(text, dur) {
+      HUD.showHint(text, dur);
+    },
+    onDeath() {
+      this.state = 'gameover';
+      document.getElementById('gameover').classList.remove('hidden');
+      if (Audio2.sirenActive) {
+        Audio2.stopSiren();
+        Audio2.sirenActive = false;
+      }
+    },
+    startNew() {
+      World.generate();
+      Buildings.generate();
+      Game.resetWorld();
+      Game.player = new Player(World.size / 2, World.size / 2);
+      Game.wanted = 0;
+      Game.time = 0;
+      Missions.active = null;
+      Missions.completed = 0;
+      Missions.nextTimer = 3;
+      Camera.x = Game.player.x - window.innerWidth / 2;
+      Camera.y = Game.player.y - window.innerHeight / 2;
+      Game.state = 'play';
+      HUD.show();
+      document.getElementById('menu').classList.add('hidden');
+      document.getElementById('gameover').classList.add('hidden');
+      document.getElementById('pause').classList.add('hidden');
+      Audio2.init();
+      Audio2.resume();
+    },
+    resetWorld() {
+      Vehicles.list = [];
+      Peds.list = [];
+      Police.list = [];
+      Bullets.list = [];
+      Particles.list = [];
+    },
+    update(dt) {
+      if (this.state !== 'play') return;
+
+      this.time += dt;
+
+      // Розыск — таймер снижения
+      if (this.wantedTimer > 0) {
+        this.wantedTimer -= dt;
+      } else if (this.wanted > 0) {
+        this.wanted = Math.max(0, this.wanted - 0.5 * dt);
+      }
+
+      // Спавн трафика и педов
+      this.aiSpawnTimer -= dt;
+      if (this.aiSpawnTimer <= 0 && Vehicles.list.length < 25) {
+        this.aiSpawnTimer = 1.0;
+        Vehicles.spawnRandom(this.player.x, this.player.y, 1200);
+      }
+      this.pedSpawnTimer -= dt;
+      if (this.pedSpawnTimer <= 0 && Peds.list.length < 30) {
+        this.pedSpawnTimer = 0.8;
+        Peds.spawnRandom(this.player.x, this.player.y, 1200);
+      }
+
+      Peds.cleanup(this.player.x, this.player.y, 2500);
+
+      // Обновление
+      Peds.update(dt);
+      Vehicles.update(dt);
+      Police.update(dt);
+      Bullets.update(dt);
+      Particles.update(dt);
+      if (this.player) this.player.update(dt);
+      Missions.update(dt);
+
+      if (this.player) Camera.update(dt, this.player);
+      HUD.update(dt);
+    }
+  };
+
+  /* ============================================================
+     20. MAIN LOOP
+     ============================================================ */
+  function loop(ts) {
+    if (!Game.lastTime) Game.lastTime = ts;
+    let dt = (ts - Game.lastTime) / 1000;
+    Game.lastTime = ts;
+    if (dt > 0.1) dt = 0.1;
+
+    if (Game.state === 'play') {
+      Game.update(dt);
+      render();
+      Minimap.draw();
+    }
+    requestAnimationFrame(loop);
+  }
+
+  /* ============================================================
+     21. INIT
+     ============================================================ */
+  window.addEventListener('load', () => {
+    canvas = document.getElementById('canvas');
+    ctx = canvas.getContext('2d');
+    resize();
+    window.addEventListener('resize', resize);
+
+    Input.init(canvas);
+    Minimap.init();
+
+    // обработка E
+    Input.onKey = (k, e) => {
+      if (Game.state !== 'play') return;
+      if (k === 'e') {
+        Game.player && Game.player.tryEnterCar();
+      } else if (k === 'escape') {
+        Game.state = 'pause';
+        document.getElementById('pause').classList.remove('hidden');
+      }
+    };
+
+    // кнопки меню
+    document.getElementById('btnPlay').addEventListener('click', () => {
+      Game.startNew();
+    });
+
+    document.getElementById('btnContinue').addEventListener('click', () => {
+      const data = Save.read();
+      if (data) {
+        Game.startNew();
+        Game.player.x = data.x;
+        Game.player.y = data.y;
+        Game.player.money = data.money || 0;
+        Missions.completed = data.missions || 0;
+        Camera.x = data.x - window.innerWidth / 2;
+        Camera.y = data.y - window.innerHeight / 2;
+      } else {
+        Game.showHint('Сохранение не найдено');
+        Game.startNew();
+      }
+    });
+
+    document.getElementById('btnHelp').addEventListener('click', () => {
+      document.getElementById('help').classList.remove('hidden');
+    });
+    document.getElementById('btnHelpClose').addEventListener('click', () => {
+      document.getElementById('help').classList.add('hidden');
+    });
+
+    document.getElementById('btnResume').addEventListener('click', () => {
+      Game.state = 'play';
+      document.getElementById('pause').classList.add('hidden');
+    });
+    document.getElementById('btnExit').addEventListener('click', () => {
+      Game.state = 'menu';
+      HUD.hide();
+      document.getElementById('pause').classList.add('hidden');
+      document.getElementById('menu').classList.remove('hidden');
+      Audio2.stopEngine();
+      Audio2.stopSiren();
+    });
+    document.getElementById('btnRespawn').addEventListener('click', () => {
+      Game.player.heal();
+      Game.player.x = World.size / 2;
+      Game.player.y = World.size / 2;
+      Game.wanted = 0;
+      Police.clear();
+      Game.state = 'play';
+      document.getElementById('gameover').classList.add('hidden');
+    });
+    document.getElementById('btnGoMenu').addEventListener('click', () => {
+      Game.state = 'menu';
+      HUD.hide();
+      document.getElementById('gameover').classList.add('hidden');
+      document.getElementById('menu').classList.remove('hidden');
+    });
+
+    // перед уходом — сохранить
+    window.addEventListener('beforeunload', () => {
+      Save.write();
+    });
+
+    // показать «рекорд» в меню
+    const saved = Save.read();
+    if (saved) {
+      document.getElementById('menuBest').textContent = U.money(saved.money || 0);
+      document.getElementById('menuMoney').textContent = U.money(saved.money || 0);
+      document.getElementById('menuMissions').textContent = saved.missions || 0;
+    }
+
+    // Запуск
+    requestAnimationFrame(loop);
+  });
+})();
+</script>
+</body>
+</html>
